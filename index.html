@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proofreading Change-Log Verifier | ClearBrief</title>
+<meta name="description" content="Check a proofread document against its change log in the browser. Verify every logged edit, find unlogged edits and export a verified CSV with a Markdown audit summary.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div class="brand-row">
+      <img src="clearbrief-logo.png" alt="ClearBrief logo" width="64" height="64" class="logo">
+      <div>
+        <span class="badge">ClearBrief · local browser tool</span>
+        <h1>Proofreading Change-Log Verifier</h1>
+      </div>
+    </div>
+    <p class="lead">
+      Compare a proofread document with its source and check that every edit is named in the change log.
+      Paste text or open local files; the audit runs inside this browser tab.
+    </p>
+  </header>
+
+  <section class="panel input-panel" aria-labelledby="inputs-heading">
+    <div class="panel-head">
+      <h2 id="inputs-heading">Documents and change log</h2>
+      <div class="actions">
+        <button type="button" id="sample-btn" class="button secondary">Load ClearBrief sample</button>
+        <button type="button" id="clear-btn" class="button secondary">Clear</button>
+        <button type="button" id="run-btn" class="button primary">Audit change log</button>
+      </div>
+    </div>
+
+    <div class="input-grid">
+      <div class="field">
+        <div class="field-head">
+          <label for="before-input">Before text</label>
+          <label class="file-label">Open file<input type="file" id="before-file" accept=".txt,.md,.text,text/plain"></label>
+        </div>
+        <textarea id="before-input" spellcheck="false" placeholder="Paste the original text here."></textarea>
+      </div>
+      <div class="field">
+        <div class="field-head">
+          <label for="after-input">After text</label>
+          <label class="file-label">Open file<input type="file" id="after-file" accept=".txt,.md,.text,text/plain"></label>
+        </div>
+        <textarea id="after-input" spellcheck="false" placeholder="Paste the proofread text here."></textarea>
+      </div>
+      <div class="field">
+        <div class="field-head">
+          <label for="csv-input">Change log CSV (optional)</label>
+          <label class="file-label">Open file<input type="file" id="csv-file" accept=".csv,text/csv,text/plain"></label>
+        </div>
+        <textarea id="csv-input" spellcheck="false" placeholder="line,before,after,rule&#10;10,&quot;old text&quot;,&quot;new text&quot;,rule name"></textarea>
+      </div>
+    </div>
+    <p class="privacy-note">Files stay in your browser. The page makes no upload, needs no account and loads no remote script or font.</p>
+  </section>
+
+  <section id="results" class="results" aria-live="polite" aria-labelledby="results-heading">
+    <div class="results-head">
+      <h2 id="results-heading">Audit result</h2>
+      <div class="actions">
+        <button type="button" id="csv-btn" class="button secondary">Download verified CSV</button>
+        <button type="button" id="md-btn" class="button secondary">Download Markdown audit</button>
+        <button type="button" id="copy-btn" class="button secondary">Copy Markdown</button>
+      </div>
+    </div>
+
+    <div id="status-banner" class="status-banner" role="status"></div>
+    <div id="metrics" class="metrics"></div>
+
+    <div class="result-grid">
+      <article class="panel">
+        <h3>Rule breakdown</h3>
+        <div id="rules"></div>
+      </article>
+      <article class="panel">
+        <h3>Flagged log rows</h3>
+        <div id="flagged"></div>
+      </article>
+      <article class="panel wide">
+        <h3>Unlogged edits</h3>
+        <div id="unlogged"></div>
+      </article>
+    </div>
+
+    <section class="panel diff-panel" aria-labelledby="diff-heading">
+      <div class="panel-head">
+        <h3 id="diff-heading">Word-level diff</h3>
+        <p id="diff-note" class="muted small"></p>
+      </div>
+      <div class="diff-grid">
+        <div class="diff-side">
+          <h4>Before <span class="legend"><span class="mark-del">removed words</span></span></h4>
+          <div id="diff-before" class="diff-text" tabindex="0"></div>
+        </div>
+        <div class="diff-side">
+          <h4>After <span class="legend"><span class="mark-ins">added words</span></span></h4>
+          <div id="diff-after" class="diff-text" tabindex="0"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="changes-heading">
+      <h3 id="changes-heading">Diff change list</h3>
+      <div id="diff-list"></div>
+    </section>
+  </section>
+
+  <footer class="footer">
+    <p>ClearBrief Team · <a href="mailto:clearbrief.studios@proton.me">clearbrief.studios@proton.me</a> · Research and editorial services.</p>
+    <p class="small">This tool checks text locally. Change-log rows match exact text substrings in the Before and After fields.</p>
+  </footer>
+</main>
+<script src="verifier.js"></script>
+<script src="sample-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
