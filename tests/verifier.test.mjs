@@ -1,21 +1,100 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectDir = path.resolve(__dirname, "..");
-const repoRoot = path.resolve(projectDir, "..", "..");
-const fixturesDir = path.join(repoRoot, "data", "deliverables", "proofreading");
+const fixturesDir = path.join(projectDir, "tests", "fixtures");
 const require = createRequire(import.meta.url);
 const V = require(path.join(projectDir, "verifier.js"));
 const SAMPLE = require(path.join(projectDir, "sample-data.js"));
 
 const sampleAudit = V.audit(SAMPLE.before, SAMPLE.after, SAMPLE.changesCsv);
 
-test("embedded sample matches the real local fixtures", () => {
+function createDom() {
+  class FakeNode {
+    constructor(tag) {
+      this.tagName = tag;
+      this.children = [];
+      this.parent = null;
+      this._text = "";
+      this.className = "";
+      this.value = "";
+      this.disabled = false;
+      this.listeners = {};
+      this.style = {};
+      this.files = [];
+    }
+    appendChild(child) {
+      if (child.parent) child.parent.removeChild(child);
+      child.parent = this;
+      this.children.push(child);
+      return child;
+    }
+    removeChild(child) {
+      const idx = this.children.indexOf(child);
+      if (idx >= 0) this.children.splice(idx, 1);
+      child.parent = null;
+      return child;
+    }
+    get firstChild() { return this.children[0] || null; }
+    get textContent() {
+      if (this.children.length) return this.children.map((child) => child.textContent).join("");
+      return this._text;
+    }
+    set textContent(value) {
+      this.children.forEach((child) => { child.parent = null; });
+      this.children = [];
+      this._text = String(value == null ? "" : value);
+    }
+    addEventListener(type, fn) {
+      (this.listeners[type] = this.listeners[type] || []).push(fn);
+    }
+    click() {
+      (this.listeners.click || []).forEach((fn) => fn({}));
+    }
+    setAttribute() {}
+    select() {}
+  }
+  const ids = [
+    "before-input", "after-input", "csv-input", "status-banner", "metrics",
+    "rules", "flagged", "unlogged", "diff-note", "diff-before", "diff-after",
+    "diff-list", "csv-btn", "md-btn", "copy-btn", "sample-btn", "clear-btn",
+    "run-btn", "before-file", "after-file", "csv-file"
+  ];
+  const nodes = {};
+  ids.forEach((id) => { nodes[id] = new FakeNode("div"); });
+  const ready = [];
+  const document = {
+    body: new FakeNode("body"),
+    createElement: (tag) => new FakeNode(tag),
+    createTextNode: (text) => {
+      const node = new FakeNode("#text");
+      node._text = String(text);
+      return node;
+    },
+    getElementById: (id) => {
+      if (!nodes[id]) throw new Error("Unknown element id: " + id);
+      return nodes[id];
+    },
+    addEventListener: (type, fn) => {
+      if (type === "DOMContentLoaded") ready.push(fn);
+    },
+    execCommand: () => true
+  };
+  return {
+    document,
+    byId: (id) => nodes[id],
+    fireReady: () => ready.forEach((fn) => fn())
+  };
+}
+
+test("embedded sample matches the bundled local fixtures", () => {
   assert.equal(SAMPLE.before, fs.readFileSync(path.join(fixturesDir, "before.txt"), "utf8"));
   assert.equal(SAMPLE.after, fs.readFileSync(path.join(fixturesDir, "after.txt"), "utf8"));
   assert.equal(SAMPLE.changesCsv, fs.readFileSync(path.join(fixturesDir, "changes.csv"), "utf8"));
@@ -97,6 +176,76 @@ test("a wrong logged line number warns without failing a verified row", () => {
   assert.equal(row.foundBeforeLine, 10);
   assert.equal(row.lineMatches, false);
   assert.match(row.issues.join(" "), /Logged line 11; Before text line 10/);
+  const markdown = V.buildMarkdownSummary(result, { generatedAt: "2026-12-20" });
+  assert.match(markdown, /Logged line 11; Before text line 10/);
+});
+
+test("app renders the wrong-line warning visibly and Clear shows a neutral state", () => {
+  const dom = createDom();
+  const previousDocument = globalThis.document;
+  const previousVerifier = globalThis.ClearBriefVerifier;
+  const previousSample = globalThis.CLEARBRIEF_SAMPLE;
+  globalThis.document = dom.document;
+  globalThis.ClearBriefVerifier = V;
+  globalThis.CLEARBRIEF_SAMPLE = SAMPLE;
+  try {
+    const appSource = fs.readFileSync(path.join(projectDir, "app.js"), "utf8");
+    new Function(appSource)();
+    dom.fireReady();
+    assert.match(dom.byId("status-banner").textContent, /PASS/);
+    dom.byId("csv-input").value = SAMPLE.changesCsv.replace(/^10,/m, "11,");
+    dom.byId("run-btn").click();
+    assert.match(dom.byId("flagged").textContent, /Logged line 11; Before text line 10/);
+    dom.byId("clear-btn").click();
+    const banner = dom.byId("status-banner");
+    assert.match(banner.textContent, /NO INPUT/);
+    assert.doesNotMatch(banner.textContent, /\bPASS\b/);
+    assert.equal(banner.className, "status-banner neutral");
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousVerifier === undefined) delete globalThis.ClearBriefVerifier;
+    else globalThis.ClearBriefVerifier = previousVerifier;
+    if (previousSample === undefined) delete globalThis.CLEARBRIEF_SAMPLE;
+    else globalThis.CLEARBRIEF_SAMPLE = previousSample;
+  }
+});
+
+test("empty inputs return neutral validation state instead of pass", () => {
+  const empty = V.audit("", "", "");
+  assert.equal(empty.pass, false);
+  assert.equal(empty.status, "empty");
+  assert.deepEqual(empty.validationErrors, ["Before text is empty", "After text is empty"]);
+  const emptyMd = V.buildMarkdownSummary(empty, { generatedAt: "2026-12-20" });
+  assert.match(emptyMd, /Status: EMPTY/);
+  assert.match(emptyMd, /## Input problems/);
+  assert.match(emptyMd, /- Unlogged edits: not checked/);
+  assert.doesNotMatch(emptyMd, /Status: PASS/);
+
+  const noAfter = V.audit("Some original text", "   ", "");
+  assert.equal(noAfter.pass, false);
+  assert.equal(noAfter.status, "invalid");
+  assert.deepEqual(noAfter.validationErrors, ["After text is empty"]);
+
+  const noBefore = V.audit("", "Some proofread text", "");
+  assert.equal(noBefore.pass, false);
+  assert.equal(noBefore.status, "invalid");
+  assert.deepEqual(noBefore.validationErrors, ["Before text is empty"]);
+});
+
+test("logged rows that do not map to an actual diff change are rejected", () => {
+  const identical = V.audit("alpha beta", "alpha beta", "line,before,after,rule\n1,alpha,beta,logged without a change\n");
+  assert.equal(identical.pass, false);
+  assert.equal(identical.status, "fail");
+  assert.equal(identical.verifiedCount, 0);
+  assert.equal(identical.flaggedCount, 1);
+  assert.equal(identical.flaggedRows[0].status, "no_matching_change");
+  assert.match(identical.flaggedRows[0].issues.join(" "), /does not map to an actual diff change/);
+
+  const unrelated = V.audit("alpha beta gamma", "alpha delta gamma", "line,before,after,rule\n1,beta,gamma,unrelated words\n");
+  assert.equal(unrelated.pass, false);
+  assert.equal(unrelated.verifiedCount, 0);
+  assert.equal(unrelated.flaggedRows[0].status, "no_matching_change");
 });
 
 test("clean identical inputs pass with zero changes", () => {
@@ -246,7 +395,10 @@ test("large differing inputs skip the word diff but keep counts and log checks",
   assert.equal(result.wordCountAfter, 1300);
   assert.match(result.limitedReason, /Word diff skipped: 1300 words/);
   assert.equal(result.unloggedCount, 0);
-  assert.match(V.buildMarkdownSummary(result, { generatedAt: "2026-12-20" }), /## Diff limit/);
+  const limitedMd = V.buildMarkdownSummary(result, { generatedAt: "2026-12-20" });
+  assert.match(limitedMd, /## Diff limit/);
+  assert.match(limitedMd, /- Unlogged edits: not checked/);
+  assert.doesNotMatch(limitedMd, /- Unlogged edits: 0/);
 
   const smallLimit = V.audit(SAMPLE.before, SAMPLE.after, SAMPLE.changesCsv, { maxWords: 100 });
   assert.equal(smallLimit.limited, true);
@@ -273,8 +425,27 @@ test("static files use local assets only and include app, style and sample scrip
   const logo = fs.statSync(path.join(projectDir, "clearbrief-logo.png"));
   assert.ok(logo.size > 1000, "logo file is present");
   assert.ok(fs.readFileSync(path.join(projectDir, "clearbrief-logo.png")).equals(
-    fs.readFileSync(path.join(repoRoot, "data", "clearbrief_logo.png"))
-  ), "logo is a local copy of the ClearBrief logo");
+    fs.readFileSync(path.join(fixturesDir, "clearbrief_logo.png"))
+  ), "logo is a local copy of the bundled ClearBrief logo");
+});
+
+test("clean archive copy passes its own tests without repository data", { skip: process.env.CLEARBRIEF_ARCHIVE_COPY === "1" }, () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "clearbrief-archive-"));
+  const copyDir = path.join(tempRoot, "proofreading-changelog-verifier");
+  try {
+    fs.cpSync(projectDir, copyDir, {
+      recursive: true,
+      filter: (src) => path.basename(src) !== ".git"
+    });
+    const run = spawnSync(process.execPath, ["--test", "tests/verifier.test.mjs"], {
+      cwd: copyDir,
+      encoding: "utf8",
+      env: { ...process.env, CLEARBRIEF_ARCHIVE_COPY: "1" }
+    });
+    assert.equal(run.status, 0, (run.stdout || "") + (run.stderr || ""));
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
 });
 
 test("visible copy and README avoid em dashes, en dashes and remote loaders", () => {

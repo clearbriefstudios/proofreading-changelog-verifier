@@ -16,12 +16,12 @@ made to the document without a matching log row is reported with approximate lin
 - Before text: the original document as plain text.
 - After text: the proofread document as plain text.
 - Change log CSV, optional: header `line,before,after,rule`, matching the sample layout in
-  `data/deliverables/proofreading/changes.csv`. Extra columns are ignored and blank lines
+  `tests/fixtures/changes.csv`. Extra columns are ignored and blank lines
   are skipped.
 
 The **Load ClearBrief sample** button fills all three inputs from the shipped sample copy
-embedded in `sample-data.js`. The copy is taken from the real local fixtures in
-`data/deliverables/proofreading/` and matches them byte for byte.
+embedded in `sample-data.js`. The copy matches the bundled proofreading fixtures in
+`tests/fixtures/` byte for byte.
 
 ## Outputs
 

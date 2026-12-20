@@ -1,0 +1,10 @@
+line,before,after,rule
+10,"stays with the sales team","stay with the sales team",subject-verb agreement
+10,"Each agent answer from the shared queue","Each agent answers from the shared queue",subject-verb agreement
+10,"12/03/26","12 March 2026",inconsistent date format
+10,"12/03/26, the old login is closed at the end of that day","12 March 2026. The old login is closed at the end of that day",comma splice
+16,"Travel costs","Software licences",heading does not match the section
+22,"that says what was asked and what happens next and who owns the reply and when the customer expects an answer and the note is read by the next agent","that says what was asked and what happens next. The note also names who owns the reply and when the customer expects an answer. It is read by the next agent",run-on sentence
+26,"the the wording","the wording",doubled word
+26,"recieve","receive",misspelled word
+30,"mailbox, questions about wording","mailbox. Questions about wording",comma splice

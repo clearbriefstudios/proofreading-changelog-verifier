@@ -1,0 +1,30 @@
+Operations note: support inbox handover
+Prepared for the internal team, 4 March 2026
+
+Purpose
+
+This note sets out how the support inbox moves from one shared login to a queue in the new ticket system. It covers who answers what and the hours the queue is watched. It also covers the handover when the day ends.
+
+Scope
+
+The queue covers customer email only. Messages that arrive by phone or through the sales form stays with the sales team. Each agent answer from the shared queue, and no agent keeps a private copy of a thread. The team agreed the cutover happens on 12/03/26, the old login is closed at the end of that day.
+
+Working hours
+
+The queue is watched from 09:00 to 17:00, Monday to Friday. Messages that arrive after hours are answered the next working morning. When a message needs a second pair of eyes, the agent flags it for review instead of replying alone.
+
+Travel costs
+
+The ticket system is licensed once a year for the whole team. The licence covers ten agent seats and two read only seats. A new seat is added by the operations lead before the person joins the queue.
+
+Handover
+
+At the end of a shift, the agent leaves a short note on every open thread that says what was asked and what happens next and who owns the reply and when the customer expects an answer and the note is read by the next agent at the start of the shift.
+
+What changes for the customer
+
+Nothing visible changes at first. The reply address stays the same and the the wording of the auto reply stays as it is today. Customers will recieve a new reference number in the subject line, which lets them follow one thread across more than one reply.
+
+Where to ask
+
+Questions about the cutover go to the operations mailbox, questions about wording go to the person who owns the auto reply.

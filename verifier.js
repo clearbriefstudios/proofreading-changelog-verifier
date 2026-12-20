@@ -335,6 +335,14 @@
     return startA < endB && startB < endA;
   }
 
+  function overlapsAny(ops, type, start, end) {
+    for (var i = 0; i < ops.length; i++) {
+      var op = ops[i];
+      if (op.type === type && overlaps(start, end, op.start, op.end)) return true;
+    }
+    return false;
+  }
+
   function audit(beforeText, afterText, csvText, options) {
     var before = String(beforeText == null ? "" : beforeText);
     var after = String(afterText == null ? "" : afterText);
@@ -346,6 +354,14 @@
     parsed.errors.forEach(function (err) {
       logErrors.push("CSV line " + err.line + ": " + err.message);
     });
+
+    var emptyBefore = before.trim() === "";
+    var emptyAfter = after.trim() === "";
+    var validationErrors = [];
+    if (emptyBefore) validationErrors.push("Before text is empty");
+    if (emptyAfter) validationErrors.push("After text is empty");
+    var allInputsEmpty = emptyBefore && emptyAfter && csv.trim() === "";
+    var diff = diffWords(before, after, opts);
 
     var rows = [];
     var seen = Object.create(null);
@@ -432,6 +448,18 @@
         if (!row.lineMatches) {
           row.issues.push("Logged line " + row.line + "; Before text line " + row.foundBeforeLine);
         }
+        if (!diff.limited) {
+          var mapsBefore = overlapsAny(diff.ops, "delete", row.beforeStart, row.beforeEnd);
+          var mapsAfter = overlapsAny(diff.ops, "insert", row.afterStart, row.afterEnd);
+          var mapsChange = false;
+          if (mapsBefore && mapsAfter) mapsChange = true;
+          else if (mapsBefore) mapsChange = row.before.indexOf(row.after) !== -1;
+          else if (mapsAfter) mapsChange = row.after.indexOf(row.before) !== -1;
+          if (!mapsChange) {
+            row.status = "no_matching_change";
+            row.issues.push("Logged change does not map to an actual diff change: neither span matches a changed word");
+          }
+        }
       }
       rows.push(row);
     }
@@ -439,7 +467,6 @@
     var verifiedRows = rows.filter(function (row) { return row.status === "verified"; });
     var flaggedRows = rows.filter(function (row) { return row.status !== "verified"; });
 
-    var diff = diffWords(before, after, opts);
     var unloggedEdits = [];
     var unloggedTokenCount = 0;
     if (!diff.limited) {
@@ -524,14 +551,21 @@
     });
 
     var limited = diff.limited;
-    var pass = !limited && logErrors.length === 0 && flaggedRows.length === 0 && unloggedEdits.length === 0;
-    var status = pass ? "pass" : (limited && logErrors.length === 0 && flaggedRows.length === 0 ? "limited" : "fail");
+    var hasValidationErrors = validationErrors.length > 0;
+    var pass = !hasValidationErrors && !limited && logErrors.length === 0 && flaggedRows.length === 0 && unloggedEdits.length === 0;
+    var status;
+    if (allInputsEmpty) status = "empty";
+    else if (hasValidationErrors) status = "invalid";
+    else if (pass) status = "pass";
+    else if (limited && logErrors.length === 0 && flaggedRows.length === 0) status = "limited";
+    else status = "fail";
 
     return {
       status: status,
       pass: pass,
       limited: limited,
       limitedReason: diff.reason,
+      validationErrors: validationErrors,
       wordCountBefore: wordCountBefore,
       wordCountAfter: wordCountAfter,
       wordDelta: wordCountAfter - wordCountBefore,
@@ -597,9 +631,23 @@
     lines.push("- Change log rows: " + result.totalRows);
     lines.push("- Verified rows: " + result.verifiedCount);
     lines.push("- Flagged rows: " + result.flaggedCount);
-    lines.push("- Unlogged edits: " + result.unloggedCount);
+    var unloggedSummary;
+    if (result.validationErrors && result.validationErrors.length > 0) {
+      unloggedSummary = "not checked because a required document is empty";
+    } else if (result.limited) {
+      unloggedSummary = "not checked because the word diff was skipped";
+    } else {
+      unloggedSummary = String(result.unloggedCount);
+    }
+    lines.push("- Unlogged edits: " + unloggedSummary);
     lines.push("- Rule categories: " + result.ruleCounts.length);
     lines.push("");
+    if (result.validationErrors && result.validationErrors.length > 0) {
+      lines.push("## Input problems");
+      lines.push("");
+      result.validationErrors.forEach(function (err) { lines.push("- " + err); });
+      lines.push("");
+    }
     if (result.logErrors && result.logErrors.length > 0) {
       lines.push("## Change log problems");
       lines.push("");
@@ -629,10 +677,11 @@
     if (result.verifiedRows.length === 0) {
       lines.push("No verified changes.");
     } else {
-      lines.push("| Line | Before | After | Rule |");
-      lines.push("| ---: | --- | --- | --- |");
+      lines.push("| Line | Before | After | Rule | Warnings |");
+      lines.push("| ---: | --- | --- | --- | --- |");
       result.verifiedRows.forEach(function (row) {
-        lines.push("| " + mdCell(row.line) + " | " + mdCell(row.before) + " | " + mdCell(row.after) + " | " + mdCell(row.rule) + " |");
+        var warnings = row.issues && row.issues.length ? row.issues.join("; ") : "";
+        lines.push("| " + mdCell(row.line) + " | " + mdCell(row.before) + " | " + mdCell(row.after) + " | " + mdCell(row.rule) + " | " + mdCell(warnings) + " |");
       });
     }
     lines.push("");
@@ -651,7 +700,8 @@
     lines.push("## Unlogged edits");
     lines.push("");
     if (result.unloggedEdits.length === 0) {
-      if (result.limited) lines.push("Not checked because the word diff was skipped.");
+      if (result.validationErrors && result.validationErrors.length > 0) lines.push("Not checked because a required document is empty.");
+      else if (result.limited) lines.push("Not checked because the word diff was skipped.");
       else lines.push("None.");
     } else {
       lines.push("| Before line | After line | Before text | After text |");

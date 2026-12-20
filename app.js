@@ -41,10 +41,16 @@
 
   function renderBanner(result) {
     var banner = byId("status-banner");
-    banner.className = "status-banner " + result.status;
+    var known = result.status === "pass" || result.status === "limited" || result.status === "fail";
+    banner.className = "status-banner " + (known ? result.status : "neutral");
     clear(banner);
+    var validationErrors = result.validationErrors || [];
     var title;
-    if (result.status === "pass") {
+    if (result.status === "empty") {
+      title = "NO INPUT: Enter Before and After text to run the audit.";
+    } else if (result.status === "invalid") {
+      title = "INPUT NEEDED: Add the missing document text before auditing.";
+    } else if (result.status === "pass") {
       title = "PASS: the change log matches the document.";
     } else if (result.status === "limited") {
       title = "REVIEW LIMITED: log rows passed but the word diff was skipped.";
@@ -53,7 +59,11 @@
     }
     banner.appendChild(make("span", "title", title));
     var detail = make("span", "detail");
-    if (result.limited) {
+    if (result.status === "empty") {
+      detail.textContent = "The Before and After fields are empty, so no audit has run and no pass or fail result is shown.";
+    } else if (result.status === "invalid") {
+      detail.textContent = validationErrors.join(". ") + ". No pass or fail result is shown until both documents are present.";
+    } else if (result.limited) {
       detail.textContent = result.limitedReason + " Word counts and log row checks still ran.";
     } else if (result.status === "pass") {
       detail.textContent = result.verifiedCount + " logged change" + (result.verifiedCount === 1 ? "" : "s") +
@@ -71,6 +81,7 @@
   function renderMetrics(result) {
     var metrics = byId("metrics");
     clear(metrics);
+    var needsInput = !!(result.validationErrors && result.validationErrors.length);
     function card(label, value, sub, tone) {
       var node = make("div", "metric" + (tone ? " " + tone : ""));
       node.appendChild(make("span", "label", label));
@@ -81,14 +92,14 @@
     card("Words", result.wordCountBefore + " to " + result.wordCountAfter,
       "delta " + (result.wordDelta >= 0 ? "+" : "") + result.wordDelta);
     card("Verified log rows", result.verifiedCount + " / " + result.totalRows,
-      result.flaggedCount ? result.flaggedCount + " flagged" : "all rows verified",
-      result.flaggedCount ? "bad" : "good");
+      needsInput ? "waiting for input" : (result.flaggedCount ? result.flaggedCount + " flagged" : "all rows verified"),
+      needsInput ? "" : (result.flaggedCount ? "bad" : "good"));
     card("Flagged log rows", String(result.flaggedCount + result.logErrors.length),
-      result.logErrors.length ? "includes header or CSV errors" : "unmatched or malformed",
-      (result.flaggedCount + result.logErrors.length) ? "bad" : "good");
-    card("Unlogged edits", result.limited ? "n/a" : String(result.unloggedCount),
-      result.limited ? "diff skipped" : "edits missing from the log",
-      result.limited ? "" : (result.unloggedCount ? "bad" : "good"));
+      needsInput ? "waiting for input" : (result.logErrors.length ? "includes header or CSV errors" : "unmatched or malformed"),
+      needsInput ? "" : ((result.flaggedCount + result.logErrors.length) ? "bad" : "good"));
+    card("Unlogged edits", (result.limited || needsInput) ? "n/a" : String(result.unloggedCount),
+      needsInput ? "input needed" : (result.limited ? "diff skipped" : "edits missing from the log"),
+      (result.limited || needsInput) ? "" : (result.unloggedCount ? "bad" : "good"));
     card("Rule categories", String(result.ruleCounts.length), "from verified rows");
   }
 
@@ -115,8 +126,20 @@
         host.appendChild(make("p", "empty-state", err));
       });
     }
+    var warnings = result.verifiedRows.filter(function (row) {
+      return row.issues && row.issues.length;
+    });
+    if (warnings.length) {
+      var warningBox = make("div", "row-warnings");
+      warningBox.appendChild(make("p", "warning-title", "Warnings on verified rows"));
+      warnings.forEach(function (row) {
+        warningBox.appendChild(make("p", "warning-item",
+          "Row " + row.rowNumber + " (CSV line " + row.csvLine + "): " + row.issues.join("; ")));
+      });
+      host.appendChild(warningBox);
+    }
     if (!result.flaggedRows.length) {
-      if (!result.logErrors.length) host.appendChild(make("p", "empty-state", "No flagged log rows."));
+      if (!result.logErrors.length && !warnings.length) host.appendChild(make("p", "empty-state", "No flagged log rows."));
       return;
     }
     var wrap = make("div", "table-wrap");
@@ -147,6 +170,10 @@
   function renderUnlogged(result) {
     var host = byId("unlogged");
     clear(host);
+    if (result.validationErrors && result.validationErrors.length) {
+      host.appendChild(make("p", "empty-state", "Unlogged edits are not checked until both documents are present."));
+      return;
+    }
     if (result.limited) {
       host.appendChild(make("p", "empty-state", "Unlogged edits were not checked because the word diff was skipped."));
       return;
@@ -199,6 +226,12 @@
     var beforeText = byId("before-input").value;
     var afterText = byId("after-input").value;
     var note = byId("diff-note");
+    if (result.validationErrors && result.validationErrors.length) {
+      note.textContent = "Enter both documents to see the word-level diff.";
+      renderSideDiff(byId("diff-before"), beforeText, null, "before");
+      renderSideDiff(byId("diff-after"), afterText, null, "after");
+      return;
+    }
     if (result.limited) {
       note.textContent = result.limitedReason;
       renderSideDiff(byId("diff-before"), beforeText, null, "before");
@@ -218,6 +251,10 @@
   function renderDiffList(result) {
     var host = byId("diff-list");
     clear(host);
+    if (result.validationErrors && result.validationErrors.length) {
+      host.appendChild(make("p", "empty-state", "The word diff is not checked until both documents are present."));
+      return;
+    }
     if (result.limited) {
       host.appendChild(make("p", "empty-state", "The word diff was skipped for this input size."));
       return;

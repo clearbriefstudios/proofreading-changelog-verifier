@@ -212,6 +212,7 @@ textarea {
 .status-banner.pass { border-color: rgba(126, 224, 168, 0.5); background: var(--ok-soft); color: var(--ok); }
 .status-banner.fail { border-color: rgba(255, 155, 155, 0.5); background: var(--bad-soft); color: var(--bad); }
 .status-banner.limited { border-color: rgba(255, 207, 122, 0.5); background: var(--warn-soft); color: var(--warn); }
+.status-banner.neutral { border-color: rgba(124, 156, 255, 0.5); background: var(--accent-soft); color: var(--accent); }
 
 .status-banner .detail {
   display: block;
@@ -316,6 +317,29 @@ td.num { text-align: right; white-space: nowrap; }
 }
 
 .empty-state { color: var(--muted); font-size: 14px; margin: 0; }
+
+.row-warnings {
+  border: 1px solid rgba(255, 207, 122, 0.45);
+  background: var(--warn-soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.warning-title {
+  margin: 0 0 4px;
+  color: var(--warn);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.warning-item {
+  margin: 0;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.warning-item + .warning-item { margin-top: 4px; }
 
 .edit-card {
   border: 1px solid var(--line);
