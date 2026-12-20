@@ -1,6 +1,6 @@
 # Proofreading Change-Log Verifier
 
-A static browser tool from ClearBrief Team for proofreaders and publishing teams.
+A static browser tool from ClearBrief Studios for proofreaders and publishing teams.
 It checks that a proofreading change log matches the Before and After documents, shows the
 word-level edit diff and reports edits that the log does not mention.
 
