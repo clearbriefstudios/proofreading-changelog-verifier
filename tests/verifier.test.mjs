@@ -248,6 +248,41 @@ test("logged rows that do not map to an actual diff change are rejected", () => 
   assert.equal(unrelated.flaggedRows[0].status, "no_matching_change");
 });
 
+test("logged pure insertion and deletion with context verify, while no-diff rows still fail", () => {
+  const insertion = V.audit(
+    "alpha charlie",
+    "alpha bravo charlie",
+    "line,before,after,rule\n1,alpha charlie,alpha bravo charlie,missing word\n"
+  );
+  assert.equal(insertion.pass, true);
+  assert.equal(insertion.status, "pass");
+  assert.equal(insertion.verifiedCount, 1);
+  assert.equal(insertion.flaggedCount, 0);
+  assert.equal(insertion.unloggedCount, 0);
+
+  const deletion = V.audit(
+    "alpha bravo charlie",
+    "alpha charlie",
+    "line,before,after,rule\n1,alpha bravo charlie,alpha charlie,extra word\n"
+  );
+  assert.equal(deletion.pass, true);
+  assert.equal(deletion.status, "pass");
+  assert.equal(deletion.verifiedCount, 1);
+  assert.equal(deletion.flaggedCount, 0);
+  assert.equal(deletion.unloggedCount, 0);
+
+  const noDiff = V.audit(
+    "alpha beta",
+    "alpha beta",
+    "line,before,after,rule\n1,alpha,beta,logged without a change\n"
+  );
+  assert.equal(noDiff.pass, false);
+  assert.equal(noDiff.status, "fail");
+  assert.equal(noDiff.verifiedCount, 0);
+  assert.equal(noDiff.flaggedCount, 1);
+  assert.equal(noDiff.flaggedRows[0].status, "no_matching_change");
+});
+
 test("clean identical inputs pass with zero changes", () => {
   const text = "One plain paragraph.\n\nWith a second line.\n";
   const result = V.audit(text, text, "");

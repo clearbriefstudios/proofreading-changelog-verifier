@@ -343,6 +343,33 @@
     return false;
   }
 
+  function sameTokenText(leftText, rightText) {
+    var leftTokens = tokenize(leftText);
+    var rightTokens = tokenize(rightText);
+    if (leftTokens.length !== rightTokens.length) return false;
+    for (var i = 0; i < leftTokens.length; i++) {
+      if (leftTokens[i].text !== rightTokens[i].text) return false;
+    }
+    return true;
+  }
+
+  function withoutChangeOps(text, spanStart, spanEnd, ops, type) {
+    var length = spanEnd - spanStart;
+    var skip = [];
+    for (var i = 0; i < ops.length; i++) {
+      var op = ops[i];
+      if (op.type !== type || !overlaps(spanStart, spanEnd, op.start, op.end)) continue;
+      var from = Math.max(op.start, spanStart) - spanStart;
+      var to = Math.min(op.end, spanEnd) - spanStart;
+      for (var j = from; j < to; j++) skip[j] = true;
+    }
+    var kept = [];
+    for (var k = 0; k < length; k++) {
+      if (!skip[k]) kept.push(text.charAt(spanStart + k));
+    }
+    return kept.join("");
+  }
+
   function audit(beforeText, afterText, csvText, options) {
     var before = String(beforeText == null ? "" : beforeText);
     var after = String(afterText == null ? "" : afterText);
@@ -453,8 +480,13 @@
           var mapsAfter = overlapsAny(diff.ops, "insert", row.afterStart, row.afterEnd);
           var mapsChange = false;
           if (mapsBefore && mapsAfter) mapsChange = true;
-          else if (mapsBefore) mapsChange = row.before.indexOf(row.after) !== -1;
-          else if (mapsAfter) mapsChange = row.after.indexOf(row.before) !== -1;
+          else if (mapsAfter) {
+            var afterWithoutInserts = withoutChangeOps(after, row.afterStart, row.afterEnd, diff.ops, "insert");
+            mapsChange = sameTokenText(row.before, afterWithoutInserts);
+          } else if (mapsBefore) {
+            var beforeWithoutDeletes = withoutChangeOps(before, row.beforeStart, row.beforeEnd, diff.ops, "delete");
+            mapsChange = sameTokenText(beforeWithoutDeletes, row.after);
+          }
           if (!mapsChange) {
             row.status = "no_matching_change";
             row.issues.push("Logged change does not map to an actual diff change: neither span matches a changed word");

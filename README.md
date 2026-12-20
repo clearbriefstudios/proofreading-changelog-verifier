@@ -25,11 +25,12 @@ embedded in `sample-data.js`. The copy matches the bundled proofreading fixtures
 
 ## Outputs
 
-- Audit banner: PASS, FAIL or REVIEW LIMITED.
+- Audit banner: PASS, FAIL, REVIEW LIMITED, EMPTY (no input) or INPUT NEEDED (a required document is empty).
 - Counts: words before and after; word delta; total log rows and verified rows; flagged
   rows; unlogged edits; rule categories.
 - Flags: unmatched before text; unmatched after text; missing fields; empty rows; duplicate
-  rows; identical before and after text; malformed line numbers; change log header errors.
+  rows; identical before and after text; malformed line numbers; change log header errors;
+  logged change not mapping to an actual diff change (`no_matching_change`).
 - Rule counts for verified rows.
 - Unlogged edits with approximate Before and After line numbers.
 - Word-level diff with deletions marked on the Before side and additions on the After side,
