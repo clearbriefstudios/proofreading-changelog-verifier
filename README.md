@@ -42,6 +42,13 @@ embedded in `sample-data.js`. The copy matches the bundled proofreading fixtures
 Shipped sample result: 9 change log rows, 9 verified rows, 0 flagged rows, 0 unlogged edits,
 325 words before and 327 words after.
 
+## Done-for-you audit
+
+The page shows a call to action above the footer. ClearBrief Studios can run the change-log
+audit on a proofreading file and return written findings for USD 15. Orders go through the
+Ko-fi commissions page at `https://ko-fi.com/clearbrief/commissions`, and the existing
+`clearbrief.studios@proton.me` mailto link stays in the footer.
+
 ## Privacy
 
 Files stay in the browser. File inputs are read with `FileReader`, the audit runs locally and

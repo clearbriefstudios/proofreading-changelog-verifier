@@ -406,6 +406,12 @@ ins {
   padding: 1px 2px;
 }
 
+.cta { margin-top: 26px; }
+.cta h2 { margin-bottom: 8px; }
+.cta p { margin: 0 0 12px; }
+.cta p:last-child { margin-bottom: 0; }
+.cta .button { display: inline-block; text-decoration: none; }
+
 .footer {
   margin-top: 44px;
   border-top: 1px solid var(--line);

@@ -452,7 +452,8 @@ test("static files use local assets only and include app, style and sample scrip
   assert.match(html, /src="clearbrief-logo\.png"/);
   assert.ok(!/<script[^>]+src=["'](?:https?:)?\/\//i.test(html), "no remote script tag");
   assert.ok(!/<link[^>]+href=["'](?:https?:)?\/\//i.test(html), "no remote stylesheet or font tag");
-  assert.ok(!/(?:src|href)=["']https?:\/\//i.test(html), "no remote asset or link in HTML");
+  const remoteRefs = [...html.matchAll(/(?:src|href)=["'](https?:\/\/[^"']+)["']/gi)].map((m) => m[1]);
+  assert.deepEqual(remoteRefs, ["https://ko-fi.com/clearbrief/commissions"], "only the Ko-fi CTA link may use an external URL");
   assert.ok(!/@import/i.test(css), "no CSS import");
   assert.ok(!/url\(\s*["']?https?:/i.test(css), "no remote CSS url");
   assert.ok(!/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(app + verifier), "no network calls in scripts");
@@ -462,6 +463,17 @@ test("static files use local assets only and include app, style and sample scrip
   assert.ok(fs.readFileSync(path.join(projectDir, "clearbrief-logo.png")).equals(
     fs.readFileSync(path.join(fixturesDir, "clearbrief_logo.png"))
   ), "logo is a local copy of the bundled ClearBrief logo");
+});
+
+test("index page shows a visible done-for-you audit CTA above the footer", () => {
+  const html = fs.readFileSync(path.join(projectDir, "index.html"), "utf8");
+  assert.ok(html.includes("<h2 id=\"cta-heading\">Need this audit run for you?</h2>"));
+  assert.ok(html.includes("ClearBrief Studios can run the change-log audit on your proofreading file and return written findings for USD 15."));
+  assert.ok(html.includes("href=\"https://ko-fi.com/clearbrief/commissions\""));
+  assert.ok(html.includes(">Order a USD 15 audit on Ko-fi</a>"));
+  assert.ok(html.includes("href=\"mailto:clearbrief.studios@proton.me\""));
+  assert.ok(html.indexOf("Order a USD 15 audit on Ko-fi") < html.indexOf("<footer"));
+  assert.ok(!/test|count/i.test(html.slice(html.indexOf("<section class=\"panel cta\""), html.indexOf("<footer"))), "CTA has no test wording or test counts");
 });
 
 test("clean archive copy passes its own tests without repository data", { skip: process.env.CLEARBRIEF_ARCHIVE_COPY === "1" }, () => {
